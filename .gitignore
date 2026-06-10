@@ -1,0 +1,15 @@
+# Environment — never commit real secrets
+.env
+
+# OS artifacts
+.DS_Store
+**/.DS_Store
+Thumbs.db
+__MACOSX/
+**/__MACOSX/
+
+# Node
+node_modules/
+
+# Runtime-generated uploads (use MinIO/object storage instead)
+Backend/public/uploads/

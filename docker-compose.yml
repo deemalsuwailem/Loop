@@ -1,0 +1,88 @@
+
+services:
+  mongo:
+    image: mongo:latest
+    container_name: loop-event-management-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - loop-network
+
+  minio:
+    image: minio/minio:latest
+    container_name: loop-event-management-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - loop-network
+
+  minio-setup:
+    image: minio/mc:latest
+    container_name: loop-event-management-minio-setup
+    depends_on:
+      - minio
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+    entrypoint: >
+      /bin/sh -c "
+      until /usr/bin/mc alias set myminio http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD; do
+        echo 'Waiting for MinIO service to start...'
+        sleep 2
+      done;
+      if ! /usr/bin/mc ls myminio/loop-event-management > /dev/null 2>&1; then
+        /usr/bin/mc mb myminio/loop-event-management;
+        /usr/bin/mc anonymous set public myminio/loop-event-management;
+        echo 'Bucket loop-event-management created and set to public policy';
+      else
+        echo 'Bucket loop-event-management already exists';
+      fi;
+      exit 0;
+      "
+    networks:
+      - loop-network
+
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    container_name: loop-event-management-backend
+    ports:
+      - "5001:5001"
+    depends_on:
+      - mongo
+      - minio
+      - minio-setup
+    environment:
+      - PORT=5001
+      - MONGO_URI=mongodb://mongo:27017/loop-event-management
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRE=7d
+      - NODE_ENV=development
+      - MINIO_ENDPOINT=minio
+      - MINIO_PORT=9000
+      - MINIO_USE_SSL=false
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+      - MINIO_BUCKET=loop-event-management
+      - MINIO_EXTERNAL_URL=${MINIO_EXTERNAL_URL:-http://localhost:9000}
+      - RESEND_API_KEY=${RESEND_API_KEY}
+    networks:
+      - loop-network
+
+volumes:
+  mongo_data:
+  minio_data:
+
+networks:
+  loop-network:
+    driver: bridge
