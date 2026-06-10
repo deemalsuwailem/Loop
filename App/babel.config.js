@@ -6,6 +6,9 @@ module.exports = function (api) {
       "nativewind/babel",
     ],
     plugins: [
+      "@babel/plugin-transform-private-methods",
+      "@babel/plugin-proposal-private-methods",
+      "@babel/plugin-transform-class-properties",
       "react-native-reanimated/plugin",
     ],
   };
